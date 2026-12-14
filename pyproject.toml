@@ -1,0 +1,50 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "deepchart"
+version = "0.1.0"
+description = "Official Python SDK, CLI, and local MCP client for DeepChart by CVIL — extract calibrated numeric series, CSV, and Markdown tables from chart images."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+authors = [
+  { name = "Cambridge Visual Intelligence Labs (CVIL)", email = "developers@cvil.ai" }
+]
+keywords = ["deepchart", "cvil", "chart-extraction", "plot-digitizer", "ocr", "mcp", "data-extraction"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Scientific/Engineering :: Information Analysis",
+]
+dependencies = [
+  "httpx>=0.27,<1",
+  "pydantic>=2.7,<3",
+]
+
+[project.optional-dependencies]
+pandas = ["pandas>=2.0"]
+pillow = ["pillow>=10.0"]
+cli = []
+mcp = []
+dev = ["pytest>=8.0", "pytest-asyncio>=0.23"]
+
+[project.scripts]
+deepchart = "deepchart.cli:main"
+deepchart-mcp = "deepchart.mcp_stdio:main"
+
+[project.urls]
+Homepage = "https://cvil.ai/deepchart"
+Documentation = "https://cvil.ai/llms.txt"
+Repository = "https://github.com/cvil-ai/deepchart-python"
+Pricing = "https://cvil.ai/pricing.json"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/deepchart"]
