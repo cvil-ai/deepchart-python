@@ -41,10 +41,23 @@ async def main():
 asyncio.run(main())
 ```
 
+### PDF Chart Extraction (ParseBench 2 #2 Pipeline)
+
+```python
+from deepchart import DeepChart
+
+client = DeepChart()  # billed only per extracted chart ($0.003/chart; $0 on chartless pages)
+pdf_res = client.extract_pdf("report.pdf", pages="1-3", include_audit=True)
+print(pdf_res.markdown)
+for ch in pdf_res.charts:
+    print(f"Page {ch.page}: {ch.figure_title} ({len(ch.series)} series)")
+```
+
 ### 1-Command CLI
 
 ```bash
 deepchart extract figure1.png --format csv
+deepchart extract-pdf report.pdf --pages 1-3 --format markdown
 deepchart extract https://example.com/chart.png --format markdown --audit
 deepchart usage
 deepchart register --email you@company.com

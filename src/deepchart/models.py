@@ -121,3 +121,68 @@ class RegistrationResult(BaseModel):
     auth_header: str
     docs_url: str
     auth_md_url: str
+
+
+class PdfChartItem(BaseModel):
+    page: int
+    chart_index: int
+    status: Literal["ok", "no_chart_detected", "extraction_error"]
+    chart_type: str = "2d_line_plot"
+    figure_title: str | None = None
+    panel_title: str | None = None
+    box_2d: list[float] | None = None
+    y_unit: str | None = None
+    x_cadence: str | None = None
+    axes: dict[str, AxisMeta] = Field(default_factory=dict)
+    series: list[ExtractedSeries] = Field(default_factory=list)
+    table: TableData | None = None
+    csv: str | None = None
+    markdown: str | None = None
+    html_table: str | None = None
+    audit: AuditInfo | None = None
+    error: dict[str, Any] | None = None
+
+    def to_records(self) -> list[dict[str, float | str | None]]:
+        if not self.table:
+            return []
+        cols = self.table.columns
+        return [dict(zip(cols, row)) for row in self.table.rows]
+
+    def to_dataframe(self):
+        try:
+            import pandas as pd
+        except ImportError as exc:
+            raise ImportError(
+                "pandas is required for to_dataframe(). Install with: pip install 'deepchart[pandas]'"
+            ) from exc
+        if not self.table:
+            return pd.DataFrame()
+        return pd.DataFrame(self.table.rows, columns=self.table.columns)
+
+
+class PdfExtractionMeta(BaseModel):
+    model_version: str
+    engine_commit: str
+    router_model: str = "gemini-2.5-flash"
+    router_thinking_budget: int = 0
+    latency_ms: int
+    total_pages: int
+    pages_processed: list[int] = Field(default_factory=list)
+    charts_detected: int
+    charts_extracted: int
+    billed_images: int
+    unit_price_usd: float
+    auth_mode: str
+    tier: str
+    remaining_quota: int | None = None
+    cached: bool = False
+    pdf_sha256: str
+
+
+class ExtractPdfResult(BaseModel):
+    id: str
+    status: Literal["ok", "no_charts_detected", "extraction_error"]
+    charts: list[PdfChartItem] = Field(default_factory=list)
+    markdown: str | None = None
+    error: dict[str, Any] | None = None
+    meta: PdfExtractionMeta

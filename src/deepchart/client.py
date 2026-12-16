@@ -17,11 +17,33 @@ from deepchart.errors import (
     InputError,
     RateLimitError,
 )
-from deepchart.models import ExtractResult, RegistrationResult, UsageInfo
+from deepchart.models import ExtractPdfResult, ExtractResult, RegistrationResult, UsageInfo
 
 DEFAULT_BASE_URL = "https://api.cvil.ai"
-DEFAULT_TIMEOUT = 60.0
+DEFAULT_TIMEOUT = 120.0
 RETRYABLE_STATUSES = {502, 503, 504}
+
+
+def _prepare_pdf_source(source: str | Path | bytes | bytearray | BinaryIO) -> tuple[str, Any]:
+    if isinstance(source, Path):
+        return "bytes", (source.name, source.read_bytes(), "application/pdf")
+    if isinstance(source, str):
+        if _is_http_url(source):
+            return "url", source.strip()
+        p = Path(source)
+        if p.is_file():
+            return "bytes", (p.name, p.read_bytes(), "application/pdf")
+        raise InputError(f"PDF file not found and not an HTTP(S) URL: {source}", code="file_not_found")
+    if isinstance(source, (bytes, bytearray)):
+        return "bytes", ("document.pdf", bytes(source), "application/pdf")
+    if hasattr(source, "read") and callable(source.read):
+        data = source.read()
+        if not isinstance(data, (bytes, bytearray)):
+            raise InputError("File-like object must yield bytes.", code="invalid_input")
+        name = getattr(source, "name", "document.pdf")
+        fname = Path(str(name)).name if name else "document.pdf"
+        return "bytes", (fname, bytes(data), "application/pdf")
+    raise InputError("Unsupported PDF input type. Pass a file path, URL, bytes, or file-like object.", code="invalid_input")
 
 
 def _is_http_url(value: str) -> bool:
@@ -204,6 +226,46 @@ class DeepChart:
         res = self.extract(source, formats=["csv", "table"], raise_on_no_chart=True)
         return res.csv or ""
 
+    def extract_pdf(
+        self,
+        source: str | Path | bytes | bytearray | BinaryIO,
+        *,
+        pages: str | None = None,
+        formats: Sequence[str] | None = None,
+        include_audit: bool = False,
+        include_html: bool = False,
+    ) -> ExtractPdfResult:
+        """Detect and extract all chart panels across selected PDF pages (ParseBench-2 #2 pipeline)."""
+        kind, payload = _prepare_pdf_source(source)
+        req_formats = list(formats) if formats is not None else ["json", "table", "csv", "markdown"]
+        if kind == "url":
+            body: dict[str, Any] = {
+                "pdf_url": payload,
+                "formats": req_formats,
+                "include_audit": include_audit,
+                "include_html": include_html,
+            }
+            if pages:
+                body["pages"] = pages
+            resp = self._request("POST", "/v1/extract/pdf", headers=self._headers(), json=body)
+        else:
+            fname, data, mime = payload
+            form_data: dict[str, str] = {
+                "formats": ",".join(req_formats),
+                "include_audit": "true" if include_audit else "false",
+                "include_html": "true" if include_html else "false",
+            }
+            if pages:
+                form_data["pages"] = pages
+            resp = self._request(
+                "POST",
+                "/v1/extract/pdf",
+                headers=self._headers(),
+                files={"file": (fname, data, mime)},
+                data=form_data,
+            )
+        return ExtractPdfResult.model_validate(resp.json())
+
     def usage(self) -> UsageInfo:
         """Inspect remaining keyless or API-key quota."""
         resp = self._request("GET", "/v1/usage", headers=self._headers())
@@ -335,6 +397,46 @@ class AsyncDeepChart:
                 return await self.extract(src, formats=formats, include_audit=include_audit)
 
         return list(await asyncio.gather(*[_one(s) for s in sources]))
+
+    async def extract_pdf(
+        self,
+        source: str | Path | bytes | bytearray | BinaryIO,
+        *,
+        pages: str | None = None,
+        formats: Sequence[str] | None = None,
+        include_audit: bool = False,
+        include_html: bool = False,
+    ) -> ExtractPdfResult:
+        """Detect and extract all chart panels across selected PDF pages asynchronously."""
+        kind, payload = _prepare_pdf_source(source)
+        req_formats = list(formats) if formats is not None else ["json", "table", "csv", "markdown"]
+        if kind == "url":
+            body: dict[str, Any] = {
+                "pdf_url": payload,
+                "formats": req_formats,
+                "include_audit": include_audit,
+                "include_html": include_html,
+            }
+            if pages:
+                body["pages"] = pages
+            resp = await self._request("POST", "/v1/extract/pdf", headers=self._headers(), json=body)
+        else:
+            fname, data, mime = payload
+            form_data: dict[str, str] = {
+                "formats": ",".join(req_formats),
+                "include_audit": "true" if include_audit else "false",
+                "include_html": "true" if include_html else "false",
+            }
+            if pages:
+                form_data["pages"] = pages
+            resp = await self._request(
+                "POST",
+                "/v1/extract/pdf",
+                headers=self._headers(),
+                files={"file": (fname, data, mime)},
+                data=form_data,
+            )
+        return ExtractPdfResult.model_validate(resp.json())
 
     async def usage(self) -> UsageInfo:
         resp = await self._request("GET", "/v1/usage", headers=self._headers())

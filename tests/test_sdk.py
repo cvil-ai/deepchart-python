@@ -190,3 +190,76 @@ def test_async_extract_many():
             assert all(r.status == "ok" for r in res)
 
     asyncio.run(_run())
+
+
+def test_pdf_extract_and_mcp_stdio(tmp_path: Path):
+    pdf_file = tmp_path / "report.pdf"
+    pdf_file.write_bytes(b"%PDF-1.4\n1 0 obj << /Type /Page >> endobj\n%%EOF\n")
+
+    pdf_payload = {
+        "id": "pdf_sdktest01",
+        "status": "ok",
+        "charts": [
+            {
+                "page": 1,
+                "chart_index": 0,
+                "status": "ok",
+                "chart_type": "line",
+                "figure_title": "Figure 1",
+                "axes": {"x": {"label": "Year", "scale": "linear", "calibrated": True}},
+                "series": [
+                    {
+                        "name": "Revenue",
+                        "source": "native_stroke",
+                        "point_count": 2,
+                        "points": [{"x": 2024.0, "y": 10.0}, {"x": 2025.0, "y": 15.0}],
+                    }
+                ],
+                "table": {"columns": ["Year", "Revenue"], "rows": [[2024.0, 10.0], [2025.0, 15.0]]},
+                "csv": "Year,Revenue\n2024,10\n2025,15\n",
+                "markdown": "| Year | Revenue |\n|---|---|\n| 2024 | 10 |\n| 2025 | 15 |",
+            }
+        ],
+        "markdown": "### Page 1 · Chart 1 — Figure 1\n\n| Year | Revenue |\n|---|---|\n| 2024 | 10 |\n| 2025 | 15 |",
+        "meta": {
+            "model_version": "deepchart-2026-12-09",
+            "engine_commit": "7978a05",
+            "router_model": "gemini-2.5-flash",
+            "router_thinking_budget": 0,
+            "latency_ms": 3400,
+            "total_pages": 1,
+            "pages_processed": [1],
+            "charts_detected": 1,
+            "charts_extracted": 1,
+            "billed_images": 0,
+            "unit_price_usd": 0.003,
+            "auth_mode": "keyless",
+            "tier": "keyless",
+            "remaining_quota": 19,
+            "cached": False,
+            "pdf_sha256": "abc123",
+        },
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/v1/extract/pdf"
+        return httpx.Response(200, json=pdf_payload)
+
+    with DeepChart(base_url="https://api.cvil.ai", transport=httpx.MockTransport(handler)) as client:
+        res = client.extract_pdf(pdf_file, pages="1")
+        assert res.status == "ok"
+        assert res.meta.charts_extracted == 1
+        assert res.charts[0].to_records() == [{"Year": 2024.0, "Revenue": 10.0}, {"Year": 2025.0, "Revenue": 15.0}]
+
+        mcp_res = handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 11,
+                "method": "tools/call",
+                "params": {"name": "extract_charts_from_pdf", "arguments": {"pdf_path": str(pdf_file), "pages": "1"}},
+            },
+            client,
+        )
+        assert mcp_res is not None
+        assert mcp_res["result"]["isError"] is False
+        assert "Figure 1" in mcp_res["result"]["content"][0]["text"]

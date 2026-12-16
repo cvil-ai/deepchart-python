@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "deepchart"
-version = "0.1.0"
-description = "Official Python SDK, CLI, and local MCP client for DeepChart by CVIL — extract calibrated numeric series, CSV, and Markdown tables from chart images."
+version = "0.2.0"
+description = "Official Python SDK, CLI, and local MCP client for DeepChart by CVIL — extract calibrated numeric series, CSV, and Markdown tables from chart images and PDFs."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"

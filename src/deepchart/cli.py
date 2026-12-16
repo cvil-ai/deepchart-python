@@ -30,6 +30,19 @@ def main(argv: list[str] | None = None) -> int:
     p_ext.add_argument("--audit", action="store_true", help="Include axis calibration and stroke provenance.")
     p_ext.add_argument("-o", "--output", type=Path, default=None, help="Optional output file path.")
 
+    p_pdf = sub.add_parser("extract-pdf", help="Detect and extract all charts from PDF pages.")
+    p_pdf.add_argument("source", help="Path to PDF file or public HTTP(S) PDF URL.")
+    p_pdf.add_argument("--pages", default=None, help="1-indexed page selection (e.g. '1', '1-3', '1,4').")
+    p_pdf.add_argument(
+        "--format",
+        choices=("markdown", "json", "csv"),
+        default="markdown",
+        help="Output format printed to stdout (default: markdown).",
+    )
+    p_pdf.add_argument("--audit", action="store_true", help="Include axis calibration and stroke provenance.")
+    p_pdf.add_argument("--html", action="store_true", help="Include ParseBench-2 HTML table output.")
+    p_pdf.add_argument("-o", "--output", type=Path, default=None, help="Optional output file path.")
+
     sub.add_parser("usage", help="Check remaining keyless or API-key chart extraction quota.")
 
     p_reg = sub.add_parser("register", help="Obtain a free API key (1,000 charts/month, no credit card).")
@@ -59,6 +72,39 @@ def main(argv: list[str] | None = None) -> int:
                     print(
                         f"Wrote {args.output} ({len(res.series)} series, {res.meta.latency_ms} ms, "
                         f"remaining_quota={res.meta.remaining_quota})",
+                        file=sys.stderr,
+                    )
+                else:
+                    sys.stdout.write(out_text)
+                return 0
+
+            if args.command == "extract-pdf":
+                res = client.extract_pdf(
+                    args.source, pages=args.pages, include_audit=args.audit, include_html=args.html
+                )
+                if res.status != "ok":
+                    msg = (res.error or {}).get("message") or f"PDF extraction returned status={res.status}."
+                    print(f"Error ({res.status}, billed_images=0): {msg}", file=sys.stderr)
+                    return 2
+                if args.format == "markdown":
+                    out_text = (res.markdown or "") + "\n"
+                elif args.format == "csv":
+                    parts = [
+                        f"# Page {c.page} Chart {c.chart_index + 1}"
+                        + (f" ({c.figure_title})" if c.figure_title else "")
+                        + "\n"
+                        + (c.csv or "")
+                        for c in res.charts
+                        if c.status == "ok" and c.csv
+                    ]
+                    out_text = "\n".join(parts)
+                else:
+                    out_text = json.dumps(res.model_dump(exclude_none=True), indent=2) + "\n"
+                if args.output:
+                    args.output.write_text(out_text, encoding="utf-8")
+                    print(
+                        f"Wrote {args.output} ({res.meta.charts_extracted} charts across pages {res.meta.pages_processed}, "
+                        f"{res.meta.latency_ms} ms, remaining_quota={res.meta.remaining_quota})",
                         file=sys.stderr,
                     )
                 else:

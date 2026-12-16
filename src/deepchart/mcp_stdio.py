@@ -42,6 +42,25 @@ TOOLS = [
         },
     },
     {
+        "name": "extract_charts_from_pdf",
+        "description": (
+            "Detect and extract all line/combo charts from selected pages of a local or remote PDF "
+            "(ParseBench-2 #2 pipeline, $0.003/extracted chart, $0 on chartless pages)."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "pdf_path": {"type": "string", "description": "Local disk path to a PDF document."},
+                "pdf_url": {"type": "string", "description": "Public HTTP(S) URL of a PDF document."},
+                "pdf_base64": {"type": "string", "description": "Base64-encoded PDF bytes."},
+                "pages": {"type": "string", "description": "Optional 1-indexed page selection (e.g. '1-3')."},
+                "include_audit": {"type": "boolean", "default": False},
+                "include_html": {"type": "boolean", "default": False},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
         "name": "get_deepchart_quota",
         "description": "Check remaining keyless or API-key DeepChart extraction quota and pricing.",
         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
@@ -76,7 +95,7 @@ def handle_message(msg: dict[str, Any], client: DeepChart) -> dict[str, Any] | N
             "result": {
                 "protocolVersion": proto,
                 "capabilities": {"tools": {"listChanged": False}},
-                "serverInfo": {"name": "ai.cvil/deepchart-stdio", "version": "0.1.0"},
+                "serverInfo": {"name": "ai.cvil/deepchart-stdio", "version": "0.2.0"},
             },
         }
     if method == "ping":
@@ -95,6 +114,43 @@ def handle_message(msg: dict[str, Any], client: DeepChart) -> dict[str, Any] | N
                     "result": {
                         "content": [{"type": "text", "text": json.dumps(u.model_dump(), indent=2)}],
                         "structuredContent": u.model_dump(),
+                        "isError": False,
+                    },
+                }
+            if name == "extract_charts_from_pdf":
+                if args.get("pdf_path"):
+                    pdf_src: Any = Path(str(args["pdf_path"]))
+                elif args.get("pdf_url"):
+                    pdf_src = str(args["pdf_url"])
+                elif args.get("pdf_base64"):
+                    raw_b64 = str(args["pdf_base64"])
+                    if raw_b64.lower().startswith("data:") and "," in raw_b64:
+                        raw_b64 = raw_b64.split(",", 1)[1]
+                    pdf_src = base64.b64decode(raw_b64)
+                else:
+                    raise ValueError("Provide one of 'pdf_path', 'pdf_url', or 'pdf_base64'.")
+                pdf_res = client.extract_pdf(
+                    pdf_src,
+                    pages=args.get("pages"),
+                    include_audit=bool(args.get("include_audit", False)),
+                    include_html=bool(args.get("include_html", False)),
+                )
+                if pdf_res.status != "ok":
+                    return {
+                        "jsonrpc": "2.0",
+                        "id": req_id,
+                        "result": {
+                            "content": [{"type": "text", "text": f"PDF extraction status={pdf_res.status} (billed_images=0)"}],
+                            "structuredContent": pdf_res.model_dump(exclude_none=True),
+                            "isError": True,
+                        },
+                    }
+                return {
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "result": {
+                        "content": [{"type": "text", "text": pdf_res.markdown or json.dumps(pdf_res.model_dump(exclude_none=True))}],
+                        "structuredContent": pdf_res.model_dump(exclude_none=True),
                         "isError": False,
                     },
                 }
