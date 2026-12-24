@@ -45,7 +45,7 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("usage", help="Check remaining keyless or API-key chart extraction quota.")
 
-    p_reg = sub.add_parser("register", help="Obtain a free API key (1,000 charts/month, no credit card).")
+    p_reg = sub.add_parser("register", help="Obtain a free API key (100 charts/month, valid email required, no credit card).")
     p_reg.add_argument("--email", default=None, help="Optional operator email.")
     p_reg.add_argument("--label", default="deepchart-cli", help="Human-readable label for the key.")
 
@@ -123,7 +123,7 @@ def main(argv: list[str] | None = None) -> int:
     except RateLimitError as exc:
         print(f"Rate limit exceeded ({exc.code}): {exc.message}", file=sys.stderr)
         if exc.auth_md_url:
-            print(f"Free 1,000 charts/month signup: {exc.auth_md_url}", file=sys.stderr)
+            print(f"Free 100 charts/month signup: {exc.auth_md_url}", file=sys.stderr)
         return 3
     except DeepChartError as exc:
         print(f"DeepChart error ({exc.code}): {exc.message}", file=sys.stderr)

@@ -22,7 +22,6 @@ class DataPoint(BaseModel):
 
 class ExtractedSeries(BaseModel):
     name: str
-    source: str = "native_stroke"
     color: str | None = None
     line_style: str | None = None
     point_count: int = 0
@@ -35,17 +34,14 @@ class TableData(BaseModel):
 
 
 class AuditInfo(BaseModel):
-    ours_ok: bool
-    gemini_ok: bool
-    native_stroke_ratio: float
-    series_sources: dict[str, str] = Field(default_factory=dict)
+    axis_calibrated: bool = True
+    series_count: int = 0
     axis_calibration: dict[str, Any] | None = None
     warnings: list[str] = Field(default_factory=list)
 
 
 class ExtractionMeta(BaseModel):
     model_version: str
-    engine_commit: str
     latency_ms: int
     billed_images: int
     unit_price_usd: float
@@ -162,9 +158,6 @@ class PdfChartItem(BaseModel):
 
 class PdfExtractionMeta(BaseModel):
     model_version: str
-    engine_commit: str
-    router_model: str = "gemini-2.5-flash"
-    router_thinking_budget: int = 0
     latency_ms: int
     total_pages: int
     pages_processed: list[int] = Field(default_factory=list)

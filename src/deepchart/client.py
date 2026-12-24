@@ -155,7 +155,7 @@ class DeepChart:
             base_url=self.base_url,
             timeout=timeout,
             transport=transport,
-            headers={"User-Agent": "deepchart-python/0.1.0"},
+            headers={"User-Agent": "deepchart-python/0.2.1"},
         )
 
     def _headers(self, extra: dict[str, str] | None = None) -> dict[str, str]:
@@ -279,7 +279,7 @@ class DeepChart:
         agent_name: str | None = None,
         apply: bool = True,
     ) -> RegistrationResult:
-        """Programmatically obtain a free API key (1,000 charts/month, no credit card)."""
+        """Programmatically obtain a free API key (100 charts/month, valid email required, no credit card)."""
         body = {k: v for k, v in {"email": email, "label": label, "agent_name": agent_name}.items() if v is not None}
         resp = self._request("POST", "/v1/auth/register", json=body)
         reg = RegistrationResult.model_validate(resp.json())
@@ -316,7 +316,7 @@ class AsyncDeepChart:
             base_url=self.base_url,
             timeout=timeout,
             transport=transport,
-            headers={"User-Agent": "deepchart-python/0.1.0"},
+            headers={"User-Agent": "deepchart-python/0.2.1"},
         )
 
     def _headers(self, extra: dict[str, str] | None = None) -> dict[str, str]:

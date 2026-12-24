@@ -4,7 +4,7 @@ Official Python SDK, 1-command CLI, and local stdio MCP wrapper for **DeepChart 
 
 - **Accuracy:** 96.40% ChartInfo mean (99.28% median) on 190 scientific charts (#1/38) · 95.12% on Official-2000 · **#2 overall on ParseBench 2 pure-line charts**
 - **Keyless before signup:** works out of the box with **20 chart images/day** per IP (no API key required)
-- **Free developer tier:** **1,000 images/month** (no credit card) via `DeepChart().register()`
+- **Free developer tier:** **100 images/month** (valid email required, no credit card) via `DeepChart().register(email="you@company.com")`
 - **Zero-charge guarantee:** failed extractions or non-chart images return `billed_images=0` and are never billed
 
 ## Install
@@ -78,7 +78,7 @@ uvx --from deepchart deepchart-mcp
 | Tier | Quota / Price | Credit Card |
 |---|---|---|
 | **Keyless** | 20 chart images / day per IP | No |
-| **Free Developer** | 1,000 chart images / month | No |
+| **Free Developer** | 100 chart images / month | No |
 | **Pay-As-You-Go** | **$0.003 / chart image** ($3.00 / 1,000) | Only above free tier |
 
 Links: [cvil.ai/deepchart](https://cvil.ai/deepchart) · [auth.md](https://cvil.ai/auth.md) · [llms.txt](https://cvil.ai/llms.txt) · [pricing.json](https://cvil.ai/pricing.json)

@@ -4,13 +4,13 @@ build-backend = "hatchling.build"
 
 [project]
 name = "deepchart"
-version = "0.2.0"
+version = "0.2.1"
 description = "Official Python SDK, CLI, and local MCP client for DeepChart by CVIL — extract calibrated numeric series, CSV, and Markdown tables from chart images and PDFs."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
 authors = [
-  { name = "Cambridge Visual Intelligence Labs (CVIL)", email = "developers@cvil.ai" }
+  { name = "Cambridge Visual Intelligence Labs (CVIL)", email = "hello@cvil.ai" }
 ]
 keywords = ["deepchart", "cvil", "chart-extraction", "plot-digitizer", "ocr", "mcp", "data-extraction"]
 classifiers = [

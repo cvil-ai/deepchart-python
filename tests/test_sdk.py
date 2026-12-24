@@ -26,7 +26,6 @@ def _sample_ok_payload(auth_mode: str = "keyless", billed: int = 0, remaining: i
         "series": [
             {
                 "name": "Series A",
-                "source": "native_stroke",
                 "point_count": 2,
                 "points": [{"x": 2024.0, "y": 10.0}, {"x": 2025.0, "y": 15.0}],
             }
@@ -35,15 +34,12 @@ def _sample_ok_payload(auth_mode: str = "keyless", billed: int = 0, remaining: i
         "csv": "Year,Series A\n2024,10\n2025,15\n",
         "markdown": "| Year | Series A |\n|---|---|\n| 2024 | 10 |\n| 2025 | 15 |",
         "audit": {
-            "ours_ok": True,
-            "gemini_ok": True,
-            "native_stroke_ratio": 1.0,
-            "series_sources": {"Series A": "native_stroke"},
+            "axis_calibrated": True,
+            "series_count": 1,
             "warnings": [],
         },
         "meta": {
             "model_version": "deepchart-2026-12-09",
-            "engine_commit": "7978a05",
             "latency_ms": 2100,
             "billed_images": billed,
             "unit_price_usd": 0.003,
@@ -210,7 +206,6 @@ def test_pdf_extract_and_mcp_stdio(tmp_path: Path):
                 "series": [
                     {
                         "name": "Revenue",
-                        "source": "native_stroke",
                         "point_count": 2,
                         "points": [{"x": 2024.0, "y": 10.0}, {"x": 2025.0, "y": 15.0}],
                     }
@@ -223,9 +218,6 @@ def test_pdf_extract_and_mcp_stdio(tmp_path: Path):
         "markdown": "### Page 1 · Chart 1 — Figure 1\n\n| Year | Revenue |\n|---|---|\n| 2024 | 10 |\n| 2025 | 15 |",
         "meta": {
             "model_version": "deepchart-2026-12-09",
-            "engine_commit": "7978a05",
-            "router_model": "gemini-2.5-flash",
-            "router_thinking_budget": 0,
             "latency_ms": 3400,
             "total_pages": 1,
             "pages_processed": [1],

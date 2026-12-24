@@ -95,7 +95,7 @@ def handle_message(msg: dict[str, Any], client: DeepChart) -> dict[str, Any] | N
             "result": {
                 "protocolVersion": proto,
                 "capabilities": {"tools": {"listChanged": False}},
-                "serverInfo": {"name": "ai.cvil/deepchart-stdio", "version": "0.2.0"},
+                "serverInfo": {"name": "ai.cvil/deepchart-stdio", "version": "0.2.1"},
             },
         }
     if method == "ping":
