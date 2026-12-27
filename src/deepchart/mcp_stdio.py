@@ -3,12 +3,21 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 from pathlib import Path
 import sys
 from typing import Any
 
 from deepchart.client import DeepChart
 from deepchart.errors import DeepChartError
+
+_ALLOWED_IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
+_ALLOWED_PDF_EXTS = {".pdf"}
+_MAX_IMAGE_BYTES = 10 * 1024 * 1024  # 10 MiB
+_MAX_PDF_BYTES = 25 * 1024 * 1024  # 25 MiB
+_PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+_JPEG_MAGIC = b"\xff\xd8\xff"
+_PDF_MAGIC = b"%PDF-"
 
 TOOLS = [
     {
@@ -68,9 +77,55 @@ TOOLS = [
 ]
 
 
+def _validate_local_file(raw_path: str, *, kind: str) -> Path:
+    """Validate a local image/PDF path before reading or uploading any bytes."""
+    candidate = Path(str(raw_path)).expanduser()
+    resolved = candidate.resolve(strict=True)
+    if not resolved.is_file():
+        raise ValueError(f"Path is not a regular file: {raw_path}")
+
+    allowed_dirs_env = os.environ.get("DEEPCHART_MCP_ALLOWED_DIRS", "").strip()
+    if allowed_dirs_env:
+        roots = [Path(entry).expanduser().resolve() for entry in allowed_dirs_env.split(os.pathsep) if entry.strip()]
+        if not any(resolved.is_relative_to(root) for root in roots):
+            raise ValueError(f"Path is outside DEEPCHART_MCP_ALLOWED_DIRS: {resolved}")
+
+    suffix = resolved.suffix.lower()
+    if kind == "image":
+        if suffix not in _ALLOWED_IMAGE_EXTS:
+            raise ValueError(f"Unsupported image extension '{suffix}'. Allowed: PNG, JPEG, WebP.")
+        max_bytes = _MAX_IMAGE_BYTES
+    elif kind == "pdf":
+        if suffix not in _ALLOWED_PDF_EXTS:
+            raise ValueError(f"Unsupported PDF extension '{suffix}'. Allowed: .pdf.")
+        max_bytes = _MAX_PDF_BYTES
+    else:
+        raise ValueError(f"Unknown file kind: {kind}")
+
+    size = resolved.stat().st_size
+    if size <= 0:
+        raise ValueError(f"File is empty: {resolved.name}")
+    if size > max_bytes:
+        raise ValueError(f"File exceeds maximum size ({max_bytes // (1024 * 1024)} MiB): {resolved.name}")
+
+    with resolved.open("rb") as fh:
+        head = fh.read(12)
+    if kind == "image":
+        is_png = head.startswith(_PNG_MAGIC)
+        is_jpeg = head.startswith(_JPEG_MAGIC)
+        is_webp = len(head) >= 12 and head[:4] == b"RIFF" and head[8:12] == b"WEBP"
+        if not (is_png or is_jpeg or is_webp):
+            raise ValueError(f"File does not have valid PNG/JPEG/WebP magic bytes: {resolved.name}")
+    else:
+        if not head.startswith(_PDF_MAGIC):
+            raise ValueError(f"File does not have valid PDF magic bytes: {resolved.name}")
+
+    return resolved
+
+
 def _resolve_source(args: dict[str, Any]) -> Any:
     if args.get("image_path"):
-        return Path(str(args["image_path"]))
+        return _validate_local_file(str(args["image_path"]), kind="image")
     if args.get("image_url"):
         return str(args["image_url"])
     if args.get("image_base64"):
@@ -119,7 +174,7 @@ def handle_message(msg: dict[str, Any], client: DeepChart) -> dict[str, Any] | N
                 }
             if name == "extract_charts_from_pdf":
                 if args.get("pdf_path"):
-                    pdf_src: Any = Path(str(args["pdf_path"]))
+                    pdf_src: Any = _validate_local_file(str(args["pdf_path"]), kind="pdf")
                 elif args.get("pdf_url"):
                     pdf_src = str(args["pdf_url"])
                 elif args.get("pdf_base64"):

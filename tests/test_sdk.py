@@ -255,3 +255,75 @@ def test_pdf_extract_and_mcp_stdio(tmp_path: Path):
         assert mcp_res is not None
         assert mcp_res["result"]["isError"] is False
         assert "Figure 1" in mcp_res["result"]["content"][0]["text"]
+
+
+def test_mcp_stdio_rejects_invalid_local_paths_before_http(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    calls: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(200, json=_sample_ok_payload())
+
+    allowed_dir = tmp_path / "allowed"
+    allowed_dir.mkdir()
+    outside_dir = tmp_path / "outside"
+    outside_dir.mkdir()
+
+    # 1. Fake .png containing text (e.g. .env renamed to .png)
+    fake_png = allowed_dir / "fake.png"
+    fake_png.write_text("SECRET_API_KEY=do_not_upload\n", encoding="utf-8")
+
+    # 2. Fake .pdf containing text
+    fake_pdf = allowed_dir / "fake.pdf"
+    fake_pdf.write_text("not a real pdf\n", encoding="utf-8")
+
+    # 3. Valid PNG outside allowed dir + symlink pointing to it from inside allowed dir
+    outside_png = outside_dir / "secret.png"
+    outside_png.write_bytes(_tiny_png_bytes())
+    symlink_png = allowed_dir / "link.png"
+    symlink_png.symlink_to(outside_png)
+
+    # 4. Valid PNG inside allowed dir
+    valid_png = allowed_dir / "ok.png"
+    valid_png.write_bytes(_tiny_png_bytes())
+
+    # 5. Oversized fake-header PNG (> 10 MiB)
+    big_png = allowed_dir / "big.png"
+    big_png.write_bytes(_tiny_png_bytes()[:8] + b"\x00" * (10 * 1024 * 1024))
+
+    monkeypatch.setenv("DEEPCHART_MCP_ALLOWED_DIRS", str(allowed_dir))
+
+    with DeepChart(base_url="https://api.cvil.ai", transport=httpx.MockTransport(handler)) as client:
+        for tool_name, arg_key, path in [
+            ("extract_chart", "image_path", "/etc/passwd"),
+            ("extract_chart", "image_path", str(fake_png)),
+            ("extract_chart", "image_path", str(symlink_png)),
+            ("extract_chart", "image_path", str(big_png)),
+            ("extract_charts_from_pdf", "pdf_path", "/etc/passwd"),
+            ("extract_charts_from_pdf", "pdf_path", str(fake_pdf)),
+        ]:
+            resp = handle_message(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 99,
+                    "method": "tools/call",
+                    "params": {"name": tool_name, "arguments": {arg_key: path}},
+                },
+                client,
+            )
+            assert resp is not None
+            assert resp["result"]["isError"] is True, f"Expected rejection for {path}"
+        assert calls == [], "No HTTP requests may be sent for rejected local paths"
+
+        ok_resp = handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 100,
+                "method": "tools/call",
+                "params": {"name": "extract_chart", "arguments": {"image_path": str(valid_png)}},
+            },
+            client,
+        )
+        assert ok_resp is not None
+        assert ok_resp["result"]["isError"] is False
+        assert len(calls) == 1
